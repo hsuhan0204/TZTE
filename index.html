@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>貓咪 2048 - 方向鍵專注版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #fce7f3;
+            background-image: url('https://www.transparenttextures.com/patterns/paws.png');
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+            background-color: #bbada0;
+            border-radius: 15px;
+            padding: 10px;
+            width: 320px;
+            height: 320px;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .tile {
+            width: 65px;
+            height: 65px;
+            background-color: rgba(238, 228, 218, 0.35);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 900;
+            transition: all 0.12s ease-in-out;
+            user-select: none;
+        }
+
+        /* 數字顏色對應 */
+        .tile-2 { background: #eee4da; color: #776e65; }
+        .tile-4 { background: #ede0c8; color: #776e65; }
+        .tile-8 { background: #f2b179; color: white; }
+        .tile-16 { background: #f59563; color: white; }
+        .tile-32 { background: #f67c5f; color: white; }
+        .tile-64 { background: #f65e3b; color: white; }
+        .tile-128 { background: #edcf72; color: white; font-size: 22px; box-shadow: 0 0 10px #edcf72; }
+        .tile-256 { background: #edcc61; color: white; font-size: 22px; box-shadow: 0 0 15px #edcc61; }
+        .tile-512 { background: #edc850; color: white; font-size: 22px; box-shadow: 0 0 20px #edc850; }
+        .tile-1024 { background: #edc53f; color: white; font-size: 18px; }
+        .tile-2048 { background: #edc22e; color: white; font-size: 18px; border: 2px solid #fff; }
+
+        .chat-container {
+            height: calc(100vh - 560px);
+            min-height: 140px;
+        }
+
+        .bubble {
+            max-width: 85%;
+            border-radius: 1rem;
+            padding: 0.6rem 0.8rem;
+            margin-bottom: 0.3rem;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .bubble-bot { background-color: white; color: #4b5563; border-bottom-left-radius: 2px; }
+        .bubble-user { background-color: #f472b6; color: white; border-bottom-right-radius: 2px; }
+
+        @keyframes pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .tile-new { animation: pop 0.15s ease-out; }
+
+        .cat-avatar {
+            width: 44px;
+            height: 44px;
+            background-color: #f9a8d4;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .control-hint {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white/95 backdrop-blur-md p-4 shadow-sm flex justify-between items-center z-10">
+        <div class="flex items-center gap-3">
+            <div class="cat-avatar">🐱</div>
+            <div>
+                <h1 class="font-black text-gray-800 leading-tight">傲嬌貓咪 2048</h1>
+                <p class="text-[10px] text-green-500 font-bold tracking-wider uppercase">● Controller Connected</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <div class="bg-pink-100 px-4 py-1 rounded-2xl border border-pink-200 text-center">
+                <span class="text-[9px] text-pink-600 font-bold block uppercase">Time</span>
+                <span id="timer" class="font-mono font-black text-xl text-pink-700">30</span>
+            </div>
+            <div class="bg-blue-100 px-4 py-1 rounded-2xl border border-blue-200 text-center">
+                <span class="text-[9px] text-blue-600 font-bold block uppercase">Score</span>
+                <span id="score" class="font-mono font-black text-xl text-blue-700">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="flex-1 flex flex-col items-center p-4 overflow-hidden">
+        
+        <!-- 2048 Grid -->
+        <div class="grid-container my-4" id="grid">
+            <!-- Tiles generated by JS -->
+        </div>
+
+        <!-- Chat Log -->
+        <section class="w-full max-w-sm flex-1 flex flex-col overflow-hidden">
+            <div id="chatWindow" class="chat-container overflow-y-auto space-y-2 flex flex-col pr-2">
+                <!-- Messages -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Bottom Controls -->
+    <footer class="p-4 bg-white border-t border-pink-200 shadow-lg">
+        <div class="max-w-md mx-auto flex flex-col gap-3">
+            <div class="flex gap-2">
+                <button id="tauntBtn" class="bg-yellow-400 hover:bg-yellow-500 active:scale-95 text-white px-5 py-3 rounded-2xl transition-all shadow-md text-sm font-black tracking-widest">
+                    嘲諷
+                </button>
+                <div class="flex-1 flex items-center justify-center bg-pink-50 rounded-2xl border border-pink-100 px-2">
+                    <span class="text-[11px] text-pink-500 font-bold control-hint">
+                        鍵盤 ↑ ↓ ← → 操作中
+                    </span>
+                </div>
+                <button id="resetBtn" class="bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-500 px-5 py-3 rounded-2xl transition-all text-sm font-black">
+                    重開
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="fixed inset-0 bg-black/85 hidden flex items-center justify-center z-50 backdrop-blur-md">
+        <div class="bg-white p-10 rounded-[3rem] text-center max-w-xs w-full mx-4 shadow-2xl border-4 border-pink-100">
+            <div class="text-8xl mb-4">🐾</div>
+            <h2 class="text-3xl font-black text-gray-800 mb-2">手殘了嗎喵？</h2>
+            <p class="text-gray-400 font-bold mb-1 uppercase tracking-tighter">Final Score</p>
+            <div class="text-6xl font-black text-pink-600 mb-8" id="finalScore">0</div>
+            <button onclick="location.reload()" class="w-full bg-pink-500 text-white font-black py-5 rounded-[1.5rem] hover:bg-pink-600 transition-all text-xl shadow-lg active:scale-95">
+                我不服，再戰！
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 貓咪嘲諷資料庫
+        const catPhrases = {
+            move: [
+                "哎呀，這步走得真普通。",
+                "喔？還活著啊？",
+                "喵～加油好嗎？",
+                "你可以滑快點，我沒關係。"
+            ],
+            merge: {
+                64: "喔？64 了？有點意思喵。",
+                128: "128！人類的大腦開始運轉了嗎？",
+                256: "喵！256！鏟屎官今天吃錯藥了嗎？",
+                512: "512... 我開始感受到壓力了，只有一點點。",
+                1024: "1024！你認真的嗎喵！？",
+                2048: "2048... 你贏了，我把罐罐分你一半。"
+            },
+            idle: [
+                "在想什麼？方向鍵在那邊喔。",
+                "如果你不動，我就要睡午覺了。",
+                "快按鍵盤啊，笨笨的。"
+            ],
+            taunts: [
+                "我就這？我用腳滑都比你強。",
+                "你的反應速度跟我家樓下的老狗一樣慢。",
+                "方向鍵只有四個，你卻能按錯三個？"
+            ]
+        };
+
+        const userTaunts = ["看我的連擊！", "這盤必勝！", "傲嬌貓看招！", "我超強好嗎？"];
+
+        let board = Array(16).fill(0);
+        let score = 0;
+        let timeLeft = 30;
+        let timerId = null;
+        let isGameRunning = false;
+
+        const gridElement = document.getElementById('grid');
+        const scoreDisplay = document.getElementById('score');
+        const timerDisplay = document.getElementById('timer');
+        const chatWindow = document.getElementById('chatWindow');
+
+        function initGame() {
+            board = Array(16).fill(0);
+            score = 0;
+            timeLeft = 30;
+            addTile();
+            addTile();
+            renderBoard();
+            startTimer();
+            isGameRunning = true;
+            addMessage('bot', "喵嗚！鍵盤方向鍵已連線。你有 30 秒，每合出一個數字我會賞你幾秒。開始吧！");
+        }
+
+        function addTile() {
+            const emptyCells = board.map((val, idx) => val === 0 ? idx : null).filter(val => val !== null);
+            if (emptyCells.length > 0) {
+                const randomIdx = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                board[randomIdx] = Math.random() < 0.9 ? 2 : 4;
+            }
+        }
+
+        function renderBoard() {
+            gridElement.innerHTML = '';
+            board.forEach((val) => {
+                const tile = document.createElement('div');
+                tile.className = `tile ${val !== 0 ? 'tile-' + val + ' tile-new' : ''}`;
+                tile.innerText = val !== 0 ? val : '';
+                gridElement.appendChild(tile);
+            });
+            scoreDisplay.innerText = score;
+        }
+
+        function slide(row) {
+            let arr = row.filter(val => val !== 0);
+            for (let i = 0; i < arr.length - 1; i++) {
+                if (arr[i] === arr[i+1]) {
+                    arr[i] *= 2;
+                    score += arr[i];
+                    arr[i+1] = 0;
+                    // 時間獎勵：合成越大獎越多
+                    timeLeft = Math.min(30, timeLeft + Math.log2(arr[i]));
+                    // 特殊合併嘲諷
+                    if (catPhrases.merge[arr[i]]) {
+                        addMessage('bot', catPhrases.merge[arr[i]], true);
+                    }
+                }
+            }
+            arr = arr.filter(val => val !== 0);
+            while (arr.length < 4) arr.push(0);
+            return arr;
+        }
+
+        function move(direction) {
+            if (!isGameRunning) return;
+            let oldBoard = [...board];
+            
+            for (let i = 0; i < 4; i++) {
+                let row = [];
+                for (let j = 0; j < 4; j++) {
+                    if (direction === 'LEFT') row.push(board[i * 4 + j]);
+                    if (direction === 'RIGHT') row.push(board[i * 4 + (3 - j)]);
+                    if (direction === 'UP') row.push(board[j * 4 + i]);
+                    if (direction === 'DOWN') row.push(board[(3 - j) * 4 + i]);
+                }
+
+                let newRow = slide(row);
+
+                for (let j = 0; j < 4; j++) {
+                    if (direction === 'LEFT') board[i * 4 + j] = newRow[j];
+                    if (direction === 'RIGHT') board[i * 4 + (3 - j)] = newRow[j];
+                    if (direction === 'UP') board[j * 4 + i] = newRow[j];
+                    if (direction === 'DOWN') board[(3 - j) * 4 + i] = newRow[j];
+                }
+            }
+
+            if (JSON.stringify(oldBoard) !== JSON.stringify(board)) {
+                addTile();
+                renderBoard();
+                if (!canMove()) endGame();
+            }
+        }
+
+        function canMove() {
+            if (board.includes(0)) return true;
+            for (let i = 0; i < 4; i++) {
+                for (let j = 0; j < 4; j++) {
+                    let val = board[i * 4 + j];
+                    if (j < 3 && val === board[i * 4 + j + 1]) return true;
+                    if (i < 3 && val === board[(i + 1) * 4 + j]) return true;
+                }
+            }
+            return false;
+        }
+
+        function startTimer() {
+            clearInterval(timerId);
+            timerId = setInterval(() => {
+                if (!isGameRunning) return;
+                timeLeft -= 0.1;
+                timerDisplay.innerText = Math.ceil(timeLeft);
+                if (timeLeft <= 5) {
+                    timerDisplay.classList.add('text-red-600');
+                } else {
+                    timerDisplay.classList.remove('text-red-600');
+                }
+                if (timeLeft <= 0) endGame();
+            }, 100);
+        }
+
+        function endGame() {
+            isGameRunning = false;
+            clearInterval(timerId);
+            document.getElementById('finalScore').innerText = score;
+            document.getElementById('gameOverModal').classList.remove('hidden');
+        }
+
+        function addMessage(sender, text, isSpecial = false) {
+            const div = document.createElement('div');
+            div.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'} items-end gap-2`;
+            const avatar = sender === 'bot' ? '<div class="text-[10px]">🐱</div>' : '';
+            const bubbleClass = sender === 'user' ? 'bubble-user shadow-md' : 'bubble-bot shadow-sm';
+            const specialClass = isSpecial ? 'border-2 border-yellow-300 font-bold' : '';
+            
+            div.innerHTML = `${avatar}<div class="bubble ${bubbleClass} ${specialClass}">${text}</div>`;
+            chatWindow.appendChild(div);
+            chatWindow.scrollTo({ top: chatWindow.scrollHeight, behavior: 'smooth' });
+        }
+
+        // --- 鍵盤監聽優化 ---
+        window.addEventListener('keydown', (e) => {
+            if (!isGameRunning) return;
+            
+            // 防止方向鍵導致頁面滾動
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+                e.preventDefault();
+            }
+
+            switch(e.key) {
+                case 'ArrowUp': move('UP'); break;
+                case 'ArrowDown': move('DOWN'); break;
+                case 'ArrowLeft': move('LEFT'); break;
+                case 'ArrowRight': move('RIGHT'); break;
+            }
+        });
+
+        document.getElementById('tauntBtn').addEventListener('click', () => {
+            if (!isGameRunning) return;
+            const p = userTaunts[Math.floor(Math.random() * userTaunts.length)];
+            addMessage('user', p);
+            setTimeout(() => {
+                const rp = catPhrases.taunts[Math.floor(Math.random() * catPhrases.taunts.length)];
+                addMessage('bot', rp, true);
+            }, 600);
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if(confirm('重開就輸了喵！確定嗎？')) location.reload();
+        });
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
